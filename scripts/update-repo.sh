@@ -5,17 +5,18 @@
 # verifies their checksums, merges them into the current apt repo, and
 # publishes the signed metadata to the fixed "apt" release.
 #
-# REPO_TAG picks the channel: "apt" (stable, the default) or "apt-beta" (the
-# beta channel, only used by cabinets that joined a beta). Each channel is its
-# own release with its own packages, signed with the same key.
+# The beta channel (the apt-beta release) was retired with VPinFE 3.0.0
+# (2026-12-14). The release itself stays online, frozen, so cabinets that
+# still list it as a source can run apt-get update until vpinos-core 1.1.47
+# removes that source. See README.md, "Beta channel (retired)".
 #
-# Env: VPINOS_GPG_KEY (required), SOURCE_REPO, REPO, REPO_TAG,
+# Env: VPINOS_GPG_KEY (required), SOURCE_REPO, REPO,
 #      DRY_RUN=1 (build locally in .work/, upload nothing)
 set -euo pipefail
 
 source_repo="${SOURCE_REPO:-vpinos/deb-package-builder}"
 repo="${REPO:-vpinos/deb-repo}"
-repo_tag="${REPO_TAG:-apt}"
+repo_tag=apt
 source_tag="${1:-}"
 dry_run="${DRY_RUN:-0}"
 : "${VPINOS_GPG_KEY:?Set VPINOS_GPG_KEY (run scripts/generate-key.sh first)}"
@@ -28,15 +29,7 @@ out="$work/out"
 
 command -v gh >/dev/null || { echo "gh is required." >&2; exit 1; }
 
-case "$repo_tag" in
-  apt) repo_title="VPINOS apt repository" ;;
-  apt-beta)
-    repo_title="VPINOS apt repository (beta channel)"
-    # "Latest" is never a beta build: it would put stable packages here.
-    [[ -n "$source_tag" ]] || { echo "The beta channel needs an explicit source release tag." >&2; exit 1; }
-    ;;
-  *) echo "Unknown channel release: $repo_tag (expected apt or apt-beta)." >&2; exit 1 ;;
-esac
+repo_title="VPINOS apt repository"
 
 rm -rf "$work"
 mkdir -p "$stage" "$incoming"
@@ -61,17 +54,14 @@ for deb in "${new_debs[@]}"; do
 done
 (cd "$incoming" && sha256sum --check ./*.sha256)
 
-# A pre-release (3.0.0~beta.4) in the stable channel would reach every
-# cabinet: those only go to the beta channel.
-if [[ "$repo_tag" == apt ]]; then
-  for deb in "${new_debs[@]}"; do
-    ver="$(dpkg-deb -f "$deb" Version)"
-    if [[ "${ver,,}" =~ ~(alpha|beta|rc|pre|dev) ]]; then
-      echo "$(basename "$deb") is a pre-release ($ver): publish it to the beta channel, not stable." >&2
-      exit 1
-    fi
-  done
-fi
+# A pre-release (3.0.0~beta.4) would reach every cabinet: refuse it.
+for deb in "${new_debs[@]}"; do
+  ver="$(dpkg-deb -f "$deb" Version)"
+  if [[ "${ver,,}" =~ ~(alpha|beta|rc|pre|dev) ]]; then
+    echo "$(basename "$deb") is a pre-release ($ver): not published. There's no beta channel." >&2
+    exit 1
+  fi
+done
 
 new_names=()
 for deb in "${new_debs[@]}"; do

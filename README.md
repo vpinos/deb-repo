@@ -116,8 +116,7 @@ Each run publishes one release of one build repo.
 
 The workflow (which runs `scripts/update-repo.sh`):
 
-1. downloads the current `.deb` files from the `apt` release (`apt-beta` for
-   the beta channel),
+1. downloads the current `.deb` files from the `apt` release,
 2. downloads the `.deb` files from the build release and verifies each against
    its `.sha256` sidecar,
 3. keeps only the newest version of each package/architecture,
@@ -133,31 +132,20 @@ drops `vpinball`, and the reverse.
 
 Both build repos must be public (or the workflow needs a token that can read them).
 
-### Beta channel
+### Beta channel (retired)
 
-A second release, `apt-beta`, is a separate flat repository for pre-release
-builds (for now, VPinFE 3.0 betas). Only cabinets that joined a beta have it
-as a source (VPinOS menu: Setup > VPinFE 3.0 Beta), next to the stable one:
+Until VPinFE 3.0.0 (2026-12-14) a second release, `apt-beta`, held VPinFE 3.0
+betas for cabinets that joined from the VPinOS menu. It's retired: the
+workflow can no longer publish to it, and vpinos-core 1.1.47 removes its
+source (`/etc/apt/sources.list.d/vpinos-beta.list`) from every cabinet.
 
-```
-deb [signed-by=/etc/apt/keyrings/vpinos.asc] https://github.com/vpinos/deb-repo/releases/download/apt-beta ./
-```
+**Don't delete the `apt-beta` release yet.** A cabinet that still has the
+source fails `apt-get update` once the release is gone, and Update VPinOS
+stops there, so it could never install the vpinos-core that removes the
+source. Delete it only once every cabinet has had time to update.
 
-It's signed with the same key, so a cabinet needs no new keyring. It holds only
-what was published to it; everything else still comes from `apt`.
-
-Publish a beta build with **channel** `beta`. The source tag is required (blank
-would pick the newest stable build):
-
-```bash
-gh workflow run update-repo.yml -R vpinos/deb-repo \
-  -f source_repo=vpinos/deb-package-builder \
-  -f source_release_tag=vpinfe-beta-v3.0.0-beta.4-1 -f channel=beta
-```
-
-The first beta publish creates the `apt-beta` release. The stable channel
-refuses pre-release versions (`~alpha`, `~beta`, `~rc`, `~pre`, `~dev`), so a
-beta can't reach every cabinet by picking the wrong channel.
+The stable channel still refuses pre-release versions (`~alpha`, `~beta`,
+`~rc`, `~pre`, `~dev`).
 
 ### Running locally instead
 
