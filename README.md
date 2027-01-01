@@ -132,6 +132,19 @@ drops `vpinball`, and the reverse.
 
 Both build repos must be public (or the workflow needs a token that can read them).
 
+### Test builds
+
+**Publish test build** (`publish-test.yml`, `scripts/publish-test.sh`) adds or
+removes an entry in VPinOS's Test Builds menu. Tests live in their own
+release, `tests`: the `.deb` files and `tests.json.asc`, a list signed with
+the same key. It isn't an apt source, so the `apt` release is never touched
+and a test can be removed at any time.
+
+```bash
+gh workflow run publish-test.yml -R vpinos/deb-repo -f action=publish -f test=test-<id>-<build>
+gh workflow run publish-test.yml -R vpinos/deb-repo -f action=remove -f test=<id>
+```
+
 ### Beta channel (retired)
 
 Until VPinFE 3.0.0 (2026-12-14) a second release, `apt-beta`, held VPinFE 3.0
@@ -162,5 +175,6 @@ DRY_RUN=1 scripts/update-repo.sh    # build and sign only; result is in .work/
 | `scripts/generate-key.sh` | one-time signing key creation and public key export |
 | `.github/workflows/update-repo.yml` | manually triggered publish workflow |
 | `scripts/update-repo.sh` | pull from the build repo, merge, and publish |
+| `.github/workflows/publish-test.yml`, `scripts/publish-test.sh` | add or remove a test build |
 | `scripts/build-repo.sh` | prune old versions and generate signed metadata |
 | `keys/vpinos.asc` | public signing key (also published as a release asset) |
